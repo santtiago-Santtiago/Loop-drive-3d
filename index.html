@@ -165,6 +165,46 @@ function pointOnTrack(a){
   };
 }
 
+// DIBUJA LOS ARCOS DEL ÓVALO DEJANDO
+// DOS ABERTURAS PARA LA CALLE TRANSVERSAL.
+function drawOvalTrack(rx,ry,color,width){
+  const c=center();
+  const segments=240;
+  const gapHalf=112;
+
+  ctx.beginPath();
+
+  let drawing=false;
+
+  for(let i=0;i<=segments;i++){
+    const a=i/segments*Math.PI*2;
+    const yOffset=Math.sin(a)*ry;
+
+    // Se interrumpe el óvalo en los dos cruces.
+    const inRoad=Math.abs(yOffset)<gapHalf;
+
+    if(inRoad){
+      drawing=false;
+      continue;
+    }
+
+    const x=c.x+Math.cos(a)*rx;
+    const y=c.y+Math.sin(a)*ry;
+
+    if(!drawing){
+      ctx.moveTo(x,y);
+      drawing=true;
+    }else{
+      ctx.lineTo(x,y);
+    }
+  }
+
+  ctx.strokeStyle=color;
+  ctx.lineWidth=width;
+  ctx.lineCap="butt";
+  ctx.stroke();
+}
+
 function ellipse(x,y,rx,ry,color,width){
   ctx.beginPath();
   ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
@@ -180,13 +220,19 @@ function fillEllipse(x,y,rx,ry,color){
   ctx.fill();
 }
 
+// BORDILLOS CON LAS MISMAS ABERTURAS
+// PARA QUE NO QUEDEN TAPANDO LA CALLE.
 function drawCurb(rx,ry,width){
   const c=center();
-  const segments=100;
+  const segments=200;
+  const gapHalf=112;
 
   for(let i=0;i<segments;i++){
     const a=i/segments*Math.PI*2;
     const b=(i+1)/segments*Math.PI*2;
+    const middle=(a+b)/2;
+
+    if(Math.abs(Math.sin(middle)*ry)<gapHalf)continue;
 
     ctx.beginPath();
     ctx.ellipse(c.x,c.y,rx,ry,0,a,b);
@@ -242,33 +288,34 @@ function drawTree(x,y,size=1){
   fillEllipse(x+7*size,y-9*size,9*size,10*size,"#44894a");
 }
 
-// CALLE TRANSVERSAL CONECTADA.
-// Se dibuja por encima del circuito y de la isla.
+// CALLE TRANSVERSAL.
+// AHORA EL ÓVALO TIENE DOS ABERTURAS
+// DEL MISMO ANCHO PARA CONECTAR CON ELLA.
 function drawInnerRoad(){
   const c=center();
 
-  // Sombra y borde exterior.
+  // Bordes exteriores.
   ctx.fillStyle="#29332d";
-  ctx.fillRect(0,c.y-44,W,88);
+  ctx.fillRect(0,c.y-59,W,118);
 
-  // Asfalto de la calle.
+  // Asfalto.
   ctx.fillStyle="#333b40";
-  ctx.fillRect(0,c.y-39,W,78);
+  ctx.fillRect(0,c.y-55,W,110);
 
-  // Superficie central.
+  // Superficie.
   ctx.fillStyle="#596269";
-  ctx.fillRect(0,c.y-35,W,70);
+  ctx.fillRect(0,c.y-51,W,102);
 
-  // Bordes de la calle.
+  // Líneas laterales.
   ctx.strokeStyle="#e8d99c";
   ctx.lineWidth=2;
   ctx.setLineDash([]);
 
   ctx.beginPath();
-  ctx.moveTo(0,c.y-34);
-  ctx.lineTo(W,c.y-34);
-  ctx.moveTo(0,c.y+34);
-  ctx.lineTo(W,c.y+34);
+  ctx.moveTo(0,c.y-50);
+  ctx.lineTo(W,c.y-50);
+  ctx.moveTo(0,c.y+50);
+  ctx.lineTo(W,c.y+50);
   ctx.stroke();
 
   // Línea central discontinua.
@@ -310,10 +357,10 @@ function drawWorld(){
 
   // Calle exterior, debajo del circuito.
   ctx.fillStyle="#333b40";
-  ctx.fillRect(0,c.y-44,W,88);
+  ctx.fillRect(0,c.y-59,W,118);
 
   ctx.fillStyle="#596269";
-  ctx.fillRect(0,c.y-39,W,78);
+  ctx.fillRect(0,c.y-55,W,110);
 
   ctx.strokeStyle="#e8d99c";
   ctx.lineWidth=3;
@@ -324,18 +371,18 @@ function drawWorld(){
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Circuito ovalado.
-  ellipse(c.x+3,c.y+15,r.rx,r.ry,"#26342b",125);
-  ellipse(c.x,c.y+9,r.rx,r.ry,"#252e33",119);
-  ellipse(c.x,c.y,r.rx,r.ry,"#4d555a",108);
+  // CIRCUITO CON DOS ABERTURAS.
+  drawOvalTrack(r.rx,r.ry,"#26342b",125);
+  drawOvalTrack(r.rx,r.ry,"#252e33",119);
+  drawOvalTrack(r.rx,r.ry,"#4d555a",108);
 
-  // Bordillos del circuito.
+  // Bordillos interrumpidos en las conexiones.
   drawCurb(r.rx,r.ry,9);
 
-  // Línea del carril.
+  // Línea del carril también interrumpida.
   ctx.save();
   ctx.setLineDash([17,16]);
-  ellipse(c.x,c.y,r.rx,r.ry,"#e8dba4",3);
+  drawOvalTrack(r.rx,r.ry,"#e8dba4",3);
   ctx.restore();
 
   // Isla central.
@@ -352,11 +399,11 @@ function drawWorld(){
   ctx.lineTo(570,300);
   ctx.stroke();
 
-  // La calle atraviesa el circuito y la isla.
-  // El asfalto queda unido de lado a lado.
+  // CALLE TRANSVERSAL: UNE LAS DOS ABERTURAS
+  // DEL CIRCUITO Y ATRAVIESA LA ISLA.
   drawInnerRoad();
 
-  // Árboles de la isla, ubicados fuera de la calle.
+  // Árboles de la isla, fuera de la calle.
   const islandTrees=[
     [330,245],[370,220],[530,220],[570,245],
     [330,365],[370,385],[530,385],[570,365],

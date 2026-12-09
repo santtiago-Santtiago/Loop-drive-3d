@@ -165,46 +165,6 @@ function pointOnTrack(a){
   };
 }
 
-// DIBUJA LOS ARCOS DEL ÓVALO DEJANDO
-// DOS ABERTURAS PARA LA CALLE TRANSVERSAL.
-function drawOvalTrack(rx,ry,color,width){
-  const c=center();
-  const segments=240;
-  const gapHalf=112;
-
-  ctx.beginPath();
-
-  let drawing=false;
-
-  for(let i=0;i<=segments;i++){
-    const a=i/segments*Math.PI*2;
-    const yOffset=Math.sin(a)*ry;
-
-    // Se interrumpe el óvalo en los dos cruces.
-    const inRoad=Math.abs(yOffset)<gapHalf;
-
-    if(inRoad){
-      drawing=false;
-      continue;
-    }
-
-    const x=c.x+Math.cos(a)*rx;
-    const y=c.y+Math.sin(a)*ry;
-
-    if(!drawing){
-      ctx.moveTo(x,y);
-      drawing=true;
-    }else{
-      ctx.lineTo(x,y);
-    }
-  }
-
-  ctx.strokeStyle=color;
-  ctx.lineWidth=width;
-  ctx.lineCap="butt";
-  ctx.stroke();
-}
-
 function ellipse(x,y,rx,ry,color,width){
   ctx.beginPath();
   ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
@@ -220,19 +180,13 @@ function fillEllipse(x,y,rx,ry,color){
   ctx.fill();
 }
 
-// BORDILLOS CON LAS MISMAS ABERTURAS
-// PARA QUE NO QUEDEN TAPANDO LA CALLE.
 function drawCurb(rx,ry,width){
   const c=center();
-  const segments=200;
-  const gapHalf=112;
+  const segments=100;
 
   for(let i=0;i<segments;i++){
     const a=i/segments*Math.PI*2;
     const b=(i+1)/segments*Math.PI*2;
-    const middle=(a+b)/2;
-
-    if(Math.abs(Math.sin(middle)*ry)<gapHalf)continue;
 
     ctx.beginPath();
     ctx.ellipse(c.x,c.y,rx,ry,0,a,b);
@@ -288,23 +242,23 @@ function drawTree(x,y,size=1){
   fillEllipse(x+7*size,y-9*size,9*size,10*size,"#44894a");
 }
 
-// CALLE TRANSVERSAL.
-// AHORA EL ÓVALO TIENE DOS ABERTURAS
-// DEL MISMO ANCHO PARA CONECTAR CON ELLA.
+// CALLE INTERIOR.
+// Solo dibuja el tramo que atraviesa la isla central.
+// No modifica ni tapa el óvalo ni sus bordillos.
 function drawInnerRoad(){
   const c=center();
 
-  // Bordes exteriores.
+  // Bordes oscuros de la calle.
   ctx.fillStyle="#29332d";
-  ctx.fillRect(0,c.y-59,W,118);
+  ctx.fillRect(234,c.y-43,432,86);
 
-  // Asfalto.
+  // Cuerpo de asfalto.
   ctx.fillStyle="#333b40";
-  ctx.fillRect(0,c.y-55,W,110);
+  ctx.fillRect(238,c.y-39,424,78);
 
-  // Superficie.
+  // Superficie de rodamiento.
   ctx.fillStyle="#596269";
-  ctx.fillRect(0,c.y-51,W,102);
+  ctx.fillRect(242,c.y-35,416,70);
 
   // Líneas laterales.
   ctx.strokeStyle="#e8d99c";
@@ -312,10 +266,10 @@ function drawInnerRoad(){
   ctx.setLineDash([]);
 
   ctx.beginPath();
-  ctx.moveTo(0,c.y-50);
-  ctx.lineTo(W,c.y-50);
-  ctx.moveTo(0,c.y+50);
-  ctx.lineTo(W,c.y+50);
+  ctx.moveTo(242,c.y-34);
+  ctx.lineTo(658,c.y-34);
+  ctx.moveTo(242,c.y+34);
+  ctx.lineTo(658,c.y+34);
   ctx.stroke();
 
   // Línea central discontinua.
@@ -324,8 +278,8 @@ function drawInnerRoad(){
   ctx.setLineDash([20,18]);
 
   ctx.beginPath();
-  ctx.moveTo(0,c.y);
-  ctx.lineTo(W,c.y);
+  ctx.moveTo(242,c.y);
+  ctx.lineTo(658,c.y);
   ctx.stroke();
 
   ctx.setLineDash([]);
@@ -357,10 +311,10 @@ function drawWorld(){
 
   // Calle exterior, debajo del circuito.
   ctx.fillStyle="#333b40";
-  ctx.fillRect(0,c.y-59,W,118);
+  ctx.fillRect(0,c.y-44,W,88);
 
   ctx.fillStyle="#596269";
-  ctx.fillRect(0,c.y-55,W,110);
+  ctx.fillRect(0,c.y-39,W,78);
 
   ctx.strokeStyle="#e8d99c";
   ctx.lineWidth=3;
@@ -371,36 +325,27 @@ function drawWorld(){
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // CIRCUITO CON DOS ABERTURAS.
-  drawOvalTrack(r.rx,r.ry,"#26342b",125);
-  drawOvalTrack(r.rx,r.ry,"#252e33",119);
-  drawOvalTrack(r.rx,r.ry,"#4d555a",108);
+  // CIRCUITO OVALADO COMPLETO.
+  // Se conserva cerrado, sin cortes ni interrupciones.
+  ellipse(c.x+3,c.y+15,r.rx,r.ry,"#26342b",125);
+  ellipse(c.x,c.y+9,r.rx,r.ry,"#252e33",119);
+  ellipse(c.x,c.y,r.rx,r.ry,"#4d555a",108);
 
-  // Bordillos interrumpidos en las conexiones.
+  // Bordillos completos del circuito.
   drawCurb(r.rx,r.ry,9);
 
-  // Línea del carril también interrumpida.
+  // Línea del carril completa.
   ctx.save();
   ctx.setLineDash([17,16]);
-  drawOvalTrack(r.rx,r.ry,"#e8dba4",3);
+  ellipse(c.x,c.y,r.rx,r.ry,"#e8dba4",3);
   ctx.restore();
 
   // Isla central.
   fillEllipse(c.x,c.y+8,r.rx-52,r.ry-52,"#315d37");
   fillEllipse(c.x,c.y,r.rx-55,r.ry-55,"#568746");
 
-  // Caminos interiores decorativos.
-  ctx.strokeStyle="#a1b77b";
-  ctx.lineWidth=5;
-  ctx.beginPath();
-  ctx.moveTo(450,300);
-  ctx.lineTo(450,185);
-  ctx.moveTo(450,300);
-  ctx.lineTo(570,300);
-  ctx.stroke();
-
-  // CALLE TRANSVERSAL: UNE LAS DOS ABERTURAS
-  // DEL CIRCUITO Y ATRAVIESA LA ISLA.
+  // Calle que faltaba dentro de la isla.
+  // No se dibuja sobre el óvalo.
   drawInnerRoad();
 
   // Árboles de la isla, fuera de la calle.

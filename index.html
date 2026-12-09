@@ -14,10 +14,14 @@
 }
 html,body {
   margin:0;width:100%;height:100%;overflow:hidden;
-  background:#14251d;color:white;font-family:Arial,sans-serif;
+  background:#101820;color:white;font-family:Arial,sans-serif;
   touch-action:none;
 }
-#game {width:100vw;height:100vh;display:block;touch-action:none}
+#game {
+  position:absolute;top:0;left:0;
+  width:100%;height:100%;display:block;
+  touch-action:none;
+}
 #hud {
   position:absolute;top:12px;left:0;width:100%;
   display:flex;justify-content:space-around;
@@ -96,6 +100,7 @@ const overlay=document.getElementById("overlay");
 const startButton=document.getElementById("start");
 
 const W=900,H=600;
+
 let running=false,dead=false;
 let score=0,coins=0;
 let record=Number(localStorage.getItem("loopRecord")||0);
@@ -104,40 +109,78 @@ let traffic=[],coinAngles=[];
 let lastTime=0,spawnTimer=0;
 let brake=false,accelerate=false;
 
+let viewScale=1,viewX=0,viewY=0,dpr=1;
+
 recordText.textContent=record;
 
+// ESCALA UNIFORME: NO DEFORMA EL CIRCUITO.
 function resize(){
-  const dpr=Math.min(devicePixelRatio||1,2);
-  canvas.width=innerWidth*dpr;
-  canvas.height=innerHeight*dpr;
-  ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+  dpr=Math.min(window.devicePixelRatio||1,2);
+
+  const screenW=window.innerWidth;
+  const screenH=window.innerHeight;
+
+  viewScale=Math.min(screenW/W,screenH/H);
+
+  const drawW=W*viewScale;
+  const drawH=H*viewScale;
+
+  viewX=(screenW-drawW)/2;
+  viewY=(screenH-drawH)/2;
+
+  canvas.width=Math.round(screenW*dpr);
+  canvas.height=Math.round(screenH*dpr);
+
+  canvas.style.width=screenW+"px";
+  canvas.style.height=screenH+"px";
+
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle="#101820";
+  ctx.fillRect(0,0,screenW,screenH);
+
+  ctx.setTransform(
+    viewScale*dpr,0,0,viewScale*dpr,
+    viewX*dpr,viewY*dpr
+  );
 }
+
 addEventListener("resize",resize);
 resize();
 
 function center(){return{x:450,y:302}}
 function radii(){return{rx:285,ry:165}}
+
 function pointOnTrack(a){
   const c=center(),r=radii();
-  return{x:c.x+Math.cos(a)*r.rx,y:c.y+Math.sin(a)*r.ry};
+  return{
+    x:c.x+Math.cos(a)*r.rx,
+    y:c.y+Math.sin(a)*r.ry
+  };
 }
+
 function ellipse(x,y,rx,ry,color,width){
   ctx.beginPath();
   ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
-  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
-}
-function fillEllipse(x,y,rx,ry,color){
-  ctx.fillStyle=color;
-  ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=color;
+  ctx.lineWidth=width;
+  ctx.stroke();
 }
 
-// Bordillos con segmentos alternados.
+function fillEllipse(x,y,rx,ry,color){
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+  ctx.fill();
+}
+
 function drawCurb(rx,ry,width){
   const c=center();
   const segments=100;
+
   for(let i=0;i<segments;i++){
     const a=i/segments*Math.PI*2;
     const b=(i+1)/segments*Math.PI*2;
+
     ctx.beginPath();
     ctx.ellipse(c.x,c.y,rx,ry,0,a,b);
     ctx.strokeStyle=i%2===0?"#f4f0df":"#d64b42";
@@ -147,13 +190,11 @@ function drawCurb(rx,ry,width){
 }
 
 function drawBuilding(x,y,w,h,color){
-  // Sombra
   ctx.fillStyle="#17251c55";
   ctx.beginPath();
   ctx.ellipse(x+12,y+18,w*.8,h*.35,0,0,Math.PI*2);
   ctx.fill();
 
-  // Lateral
   ctx.fillStyle="#68747a";
   ctx.beginPath();
   ctx.moveTo(x-w/2,y-h/2);
@@ -162,20 +203,18 @@ function drawBuilding(x,y,w,h,color){
   ctx.lineTo(x-w/2,y+h/2);
   ctx.fill();
 
-  // Frente
   ctx.fillStyle=color;
   ctx.fillRect(x-w/2,y-h/2,w,h);
 
-  // Techo
   ctx.fillStyle="#c5c9c7";
   ctx.beginPath();
   ctx.moveTo(x-w/2,y-h/2);
   ctx.lineTo(x-w/2+12,y-h/2-12);
   ctx.lineTo(x+w/2+12,y-h/2-12);
   ctx.lineTo(x+w/2,y-h/2);
-  ctx.closePath();ctx.fill();
+  ctx.closePath();
+  ctx.fill();
 
-  // Ventanas
   ctx.fillStyle="#9dd2df";
   for(let i=0;i<3;i++){
     ctx.fillRect(x-w/2+9+i*19,y-h/2+10,11,13);
@@ -199,69 +238,61 @@ function drawTree(x,y,size=1){
 function drawWorld(){
   const c=center(),r=radii();
 
-  // Suelo
   ctx.fillStyle="#79a95c";
   ctx.fillRect(0,0,W,H);
 
-  // Césped decorativo
   for(let i=0;i<65;i++){
     const x=(i*173)%W,y=(i*97)%H;
     fillEllipse(x,y,3,2,"#6b9a50");
   }
 
-  // Edificios exteriores
   drawBuilding(95,100,75,54,"#c17e58");
   drawBuilding(795,105,80,57,"#d4b27a");
   drawBuilding(90,495,80,55,"#b8b9ad");
   drawBuilding(805,495,78,55,"#bd765f");
 
-  // Árboles alrededor
   [[230,80],[450,65],[665,85],[225,520],[450,550],[675,520],
-   [40,300],[860,300],[130,190],[770,420]].forEach(p=>drawTree(p[0],p[1],.85));
+   [40,300],[860,300],[130,190],[770,420]]
+   .forEach(p=>drawTree(p[0],p[1],.85));
 
-  // Calle que cruza el circuito
   ctx.fillStyle="#333b40";
   ctx.fillRect(0,c.y-44,W,88);
+
   ctx.fillStyle="#596269";
   ctx.fillRect(0,c.y-39,W,78);
 
   ctx.strokeStyle="#e8d99c";
   ctx.lineWidth=3;
   ctx.setLineDash([20,18]);
-  ctx.beginPath();ctx.moveTo(0,c.y);ctx.lineTo(W,c.y);ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0,c.y);
+  ctx.lineTo(W,c.y);
+  ctx.stroke();
   ctx.setLineDash([]);
 
-  // Sombra del circuito
   ellipse(c.x+3,c.y+15,r.rx,r.ry,"#26342b",125);
-
-  // Costado elevado
   ellipse(c.x,c.y+9,r.rx,r.ry,"#252e33",119);
-
-  // Asfalto
   ellipse(c.x,c.y,r.rx,r.ry,"#4d555a",108);
 
-  // Bordillos
   drawCurb(r.rx,r.ry,9);
 
-  // Línea de carril
   ctx.save();
   ctx.setLineDash([17,16]);
   ellipse(c.x,c.y,r.rx,r.ry,"#e8dba4",3);
   ctx.restore();
 
-  // Isla central
   fillEllipse(c.x,c.y+8,r.rx-52,r.ry-52,"#315d37");
   fillEllipse(c.x,c.y,r.rx-55,r.ry-55,"#568746");
 
-  // Caminos internos decorativos
   ctx.strokeStyle="#a1b77b";
   ctx.lineWidth=5;
   ctx.beginPath();
-  ctx.moveTo(450,300);ctx.lineTo(450,185);
-  ctx.moveTo(450,300);ctx.lineTo(570,300);
+  ctx.moveTo(450,300);
+  ctx.lineTo(450,185);
+  ctx.moveTo(450,300);
+  ctx.lineTo(570,300);
   ctx.stroke();
 
-  // Árboles de la isla
   for(let i=0;i<11;i++){
     const a=i*Math.PI*2/11;
     const x=c.x+Math.cos(a)*145;
@@ -269,13 +300,12 @@ function drawWorld(){
     drawTree(x,y,.9);
   }
 
-  // Monedas
   for(const a of coinAngles){
     const p=pointOnTrack(a);
-    ctx.fillStyle="#0005";
     fillEllipse(p.x+3,p.y+7,9,4,"#0005");
     fillEllipse(p.x,p.y,9,9,"#ffca28");
     ellipse(p.x,p.y,9,9,"#fff1a2",3);
+
     ctx.fillStyle="#fff3b0";
     ctx.fillRect(p.x-2,p.y-6,3,12);
   }
@@ -286,26 +316,22 @@ function drawCar(x,y,rotation,color,isPlayer=false){
   ctx.translate(x,y);
   ctx.rotate(rotation);
 
-  // Sombra
   ctx.fillStyle="#0007";
   ctx.beginPath();
   ctx.ellipse(3,12,27,13,0,0,Math.PI*2);
   ctx.fill();
 
-  // Ruedas
   ctx.fillStyle="#171a1c";
   ctx.fillRect(-18,-15,11,9);
   ctx.fillRect(9,-15,11,9);
   ctx.fillRect(-18,9,11,9);
   ctx.fillRect(9,9,11,9);
 
-  // Parte baja
   ctx.fillStyle="#25292d";
   ctx.beginPath();
   ctx.roundRect(-25,-12,50,27,7);
   ctx.fill();
 
-  // Carrocería superior
   ctx.fillStyle=color;
   ctx.beginPath();
   ctx.moveTo(-23,-10);
@@ -317,7 +343,6 @@ function drawCar(x,y,rotation,color,isPlayer=false){
   ctx.closePath();
   ctx.fill();
 
-  // Techo
   ctx.fillStyle="#b9dce5";
   ctx.beginPath();
   ctx.moveTo(-10,-13);
@@ -329,14 +354,13 @@ function drawCar(x,y,rotation,color,isPlayer=false){
   ctx.closePath();
   ctx.fill();
 
-  // Parabrisas
   ctx.fillStyle="#45616d";
   ctx.fillRect(-7,-12,18,6);
 
-  // Luces
   ctx.fillStyle="#fff3b2";
   ctx.fillRect(20,-8,5,5);
   ctx.fillRect(20,4,5,5);
+
   ctx.fillStyle="#e74c3c";
   ctx.fillRect(-24,-8,4,5);
   ctx.fillRect(-24,4,4,5);
@@ -345,6 +369,7 @@ function drawCar(x,y,rotation,color,isPlayer=false){
     ctx.fillStyle="#fff";
     ctx.fillRect(-2,-3,5,5);
   }
+
   ctx.restore();
 }
 
@@ -355,14 +380,17 @@ function drawTraffic(){
 }
 
 function drawPlayer(){
-  const p=pointOnTrack(angle),r=radii();
+  const p=pointOnTrack(angle);
+  const r=radii();
   const dx=-Math.sin(angle)*r.rx;
   const dy=Math.cos(angle)*r.ry;
+
   drawCar(p.x,p.y,Math.atan2(dy,dx),"#e8a52a",true);
 }
 
 function spawnTraffic(){
   const direction=Math.random()<.5?1:-1;
+
   traffic.push({
     x:direction===1?-70:W+70,
     y:center().y+(Math.random()<.5?-18:18),
@@ -376,9 +404,11 @@ function spawnTraffic(){
 function update(dt){
   if(!running||dead)return;
 
-  const target=brake?.25:(accelerate?1.55:.85);
+  const target=brake ? .25 : (accelerate ? 1.55 : .85);
+
   speed+=(target-speed)*Math.min(1,dt*3);
   angle+=speed*dt;
+
   if(angle>Math.PI*2)angle-=Math.PI*2;
 
   score+=Math.floor(speed*dt*10);
@@ -389,19 +419,24 @@ function update(dt){
     spawnTraffic();
   }
 
-  for(const car of traffic)car.x+=car.direction*car.speed*dt;
+  for(const car of traffic){
+    car.x+=car.direction*car.speed*dt;
+  }
+
   traffic=traffic.filter(car=>car.x>-120&&car.x<W+120);
 
   const player=pointOnTrack(angle);
 
   for(const car of traffic){
     if(Math.hypot(player.x-car.x,player.y-car.y)<37){
-      gameOver();return;
+      gameOver();
+      return;
     }
   }
 
   for(let i=coinAngles.length-1;i>=0;i--){
     const p=pointOnTrack(coinAngles[i]);
+
     if(Math.hypot(player.x-p.x,player.y-p.y)<25){
       coins++;
       coinAngles.splice(i,1);
@@ -409,7 +444,10 @@ function update(dt){
     }
   }
 
-  if(coinAngles.length<5)coinAngles.push(Math.random()*Math.PI*2);
+  if(coinAngles.length<5){
+    coinAngles.push(Math.random()*Math.PI*2);
+  }
+
   scoreText.textContent=score;
 }
 
@@ -424,68 +462,96 @@ function loop(time){
   lastTime=time;
   update(dt);
   render();
-  if(running)requestAnimationFrame(loop);
+
+  if(running){
+    requestAnimationFrame(loop);
+  }
 }
 
 function startGame(){
-  score=0;coins=0;speed=.85;
-  angle=-Math.PI/2;traffic=[];
+  score=0;
+  coins=0;
+  speed=.85;
+  angle=-Math.PI/2;
+  traffic=[];
+
   coinAngles=[0,Math.PI/2,Math.PI,Math.PI*1.5];
-  spawnTimer=0;dead=false;
-  brake=false;accelerate=false;running=true;
+
+  spawnTimer=0;
+  dead=false;
+  brake=false;
+  accelerate=false;
+  running=true;
+
   scoreText.textContent="0";
   coinsText.textContent="0";
+
   overlay.classList.add("hidden");
+
   lastTime=performance.now();
   requestAnimationFrame(loop);
 }
 
 function gameOver(){
   if(dead)return;
-  dead=true;running=false;
-  brake=false;accelerate=false;
+
+  dead=true;
+  running=false;
+  brake=false;
+  accelerate=false;
 
   if(score>record){
     record=score;
     localStorage.setItem("loopRecord",record);
   }
+
   recordText.textContent=record;
 
   document.querySelector("#box h1").textContent="¡CHOQUE!";
+
   document.querySelector("#box p").innerHTML=
     "Puntuación: <b>"+score+"</b><br>"+
     "Monedas: <b>"+coins+"</b><br>"+
     "Récord: <b>"+record+"</b>";
+
   startButton.textContent="VOLVER A JUGAR";
   overlay.classList.remove("hidden");
 }
 
 startButton.addEventListener("click",()=>{
   document.querySelector("#box h1").textContent="LOOP DRIVE 3D";
+  document.querySelector("#box p").textContent=
+    "Conduce por el circuito, esquiva el tráfico y recoge monedas. ¡Demuestra cuánto puedes sobrevivir!";
   startGame();
 });
 
-// CONTROLES TÁCTILES: se conserva la corrección anterior.
+// CONTROLES TÁCTILES CONSERVADOS.
 const controlArea=document.getElementById("controls");
+
 controlArea.addEventListener("selectstart",e=>e.preventDefault());
 controlArea.addEventListener("contextmenu",e=>e.preventDefault());
 controlArea.addEventListener("dragstart",e=>e.preventDefault());
 
 function setupHoldButton(id,action){
   const btn=document.getElementById(id);
+
   btn.addEventListener("selectstart",e=>e.preventDefault());
   btn.addEventListener("contextmenu",e=>e.preventDefault());
   btn.addEventListener("dragstart",e=>e.preventDefault());
 
   btn.addEventListener("touchstart",e=>{
-    e.preventDefault();action(true);
+    e.preventDefault();
+    action(true);
   },{passive:false});
 
   btn.addEventListener("touchend",e=>{
-    e.preventDefault();action(false);
+    e.preventDefault();
+    action(false);
   },{passive:false});
 
-  btn.addEventListener("touchcancel",()=>action(false));
+  btn.addEventListener("touchcancel",()=>{
+    action(false);
+  });
 
   btn.addEventListener("pointerdown",e=>{
     e.preventDefault();
@@ -496,7 +562,8 @@ function setupHoldButton(id,action){
 
   btn.addEventListener("pointerup",e=>{
     if(e.pointerType==="touch")return;
-    e.preventDefault();action(false);
+    e.preventDefault();
+    action(false);
   });
 
   btn.addEventListener("pointercancel",()=>action(false));

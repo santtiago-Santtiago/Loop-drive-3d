@@ -7,10 +7,10 @@
 <title>LOOP DRIVE 3D</title>
 <style>
 * {
-  box-sizing: border-box;
-  user-select: none !important;
-  -webkit-user-select: none !important;
-  -webkit-touch-callout: none !important;
+  box-sizing:border-box;
+  user-select:none!important;
+  -webkit-user-select:none!important;
+  -webkit-touch-callout:none!important;
 }
 html,body {
   margin:0;width:100%;height:100%;overflow:hidden;
@@ -25,12 +25,15 @@ html,body {
 #hud {
   position:absolute;top:12px;left:0;width:100%;
   display:flex;justify-content:space-around;
+  gap:5px;padding:0 5px;
   pointer-events:none;font-weight:bold;text-shadow:0 2px 5px #000;
 }
 .panel {
-  background:#14232ddd;padding:9px 14px;border-radius:12px;
+  background:#14232ddd;padding:9px 10px;border-radius:12px;
   text-align:center;border:1px solid #ffffff30;
+  font-size:12px;min-width:65px;
 }
+.panel span {font-size:17px}
 #controls {
   position:absolute;bottom:22px;width:100%;
   display:flex;justify-content:space-around;
@@ -72,6 +75,7 @@ html,body {
 <div id="hud">
   <div class="panel">PUNTOS<br><span id="score">0</span></div>
   <div class="panel">MONEDAS<br><span id="coins">0</span></div>
+  <div class="panel">VUELTAS<br><span id="laps">0</span></div>
   <div class="panel">RÉCORD<br><span id="record">0</span></div>
 </div>
 
@@ -95,6 +99,7 @@ const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
 const scoreText=document.getElementById("score");
 const coinsText=document.getElementById("coins");
+const lapsText=document.getElementById("laps");
 const recordText=document.getElementById("record");
 const overlay=document.getElementById("overlay");
 const startButton=document.getElementById("start");
@@ -102,8 +107,10 @@ const startButton=document.getElementById("start");
 const W=900,H=600;
 
 let running=false,dead=false;
-let score=0,coins=0;
-let record=Number(localStorage.getItem("loopRecord")||0);
+let score=0,coins=0,laps=0;
+
+let recordLaps=Number(localStorage.getItem("loopRecordLaps")||0);
+
 let angle=-Math.PI/2,speed=.85;
 let traffic=[],coinAngles=[];
 let lastTime=0,spawnTimer=0;
@@ -111,9 +118,8 @@ let brake=false,accelerate=false;
 
 let viewScale=1,viewX=0,viewY=0,dpr=1;
 
-recordText.textContent=record;
+recordText.textContent=recordLaps;
 
-// ESCALA UNIFORME: NO DEFORMA EL CIRCUITO.
 function resize(){
   dpr=Math.min(window.devicePixelRatio||1,2);
 
@@ -235,26 +241,69 @@ function drawTree(x,y,size=1){
   fillEllipse(x+7*size,y-9*size,9*size,10*size,"#44894a");
 }
 
+// CALLE INTERIOR QUE CRUZA LA ISLA CENTRAL.
+function drawInnerRoad(){
+  const c=center();
+
+  // Sombra inferior de la calle.
+  ctx.fillStyle="#29332d";
+  ctx.fillRect(292,c.y-25,316,58);
+
+  // Asfalto.
+  ctx.fillStyle="#333b40";
+  ctx.fillRect(292,c.y-30,316,55);
+
+  // Superficie central.
+  ctx.fillStyle="#596269";
+  ctx.fillRect(292,c.y-25,316,45);
+
+  // Líneas laterales.
+  ctx.strokeStyle="#e8d99c";
+  ctx.lineWidth=2;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(292,c.y-24);
+  ctx.lineTo(608,c.y-24);
+  ctx.moveTo(292,c.y+19);
+  ctx.lineTo(608,c.y+19);
+  ctx.stroke();
+
+  // Línea central discontinua.
+  ctx.strokeStyle="#f3e4ad";
+  ctx.lineWidth=3;
+  ctx.setLineDash([17,14]);
+  ctx.beginPath();
+  ctx.moveTo(292,c.y-2);
+  ctx.lineTo(608,c.y-2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 function drawWorld(){
   const c=center(),r=radii();
 
+  // Suelo.
   ctx.fillStyle="#79a95c";
   ctx.fillRect(0,0,W,H);
 
+  // Césped.
   for(let i=0;i<65;i++){
     const x=(i*173)%W,y=(i*97)%H;
     fillEllipse(x,y,3,2,"#6b9a50");
   }
 
+  // Edificios.
   drawBuilding(95,100,75,54,"#c17e58");
   drawBuilding(795,105,80,57,"#d4b27a");
   drawBuilding(90,495,80,55,"#b8b9ad");
   drawBuilding(805,495,78,55,"#bd765f");
 
+  // Árboles exteriores.
   [[230,80],[450,65],[665,85],[225,520],[450,550],[675,520],
    [40,300],[860,300],[130,190],[770,420]]
    .forEach(p=>drawTree(p[0],p[1],.85));
 
+  // Calle exterior.
   ctx.fillStyle="#333b40";
   ctx.fillRect(0,c.y-44,W,88);
 
@@ -270,20 +319,25 @@ function drawWorld(){
   ctx.stroke();
   ctx.setLineDash([]);
 
+  // Circuito elevado.
   ellipse(c.x+3,c.y+15,r.rx,r.ry,"#26342b",125);
   ellipse(c.x,c.y+9,r.rx,r.ry,"#252e33",119);
   ellipse(c.x,c.y,r.rx,r.ry,"#4d555a",108);
 
+  // Bordillos.
   drawCurb(r.rx,r.ry,9);
 
+  // Línea del carril.
   ctx.save();
   ctx.setLineDash([17,16]);
   ellipse(c.x,c.y,r.rx,r.ry,"#e8dba4",3);
   ctx.restore();
 
+  // Isla central.
   fillEllipse(c.x,c.y+8,r.rx-52,r.ry-52,"#315d37");
   fillEllipse(c.x,c.y,r.rx-55,r.ry-55,"#568746");
 
+  // Caminos interiores decorativos.
   ctx.strokeStyle="#a1b77b";
   ctx.lineWidth=5;
   ctx.beginPath();
@@ -293,15 +347,22 @@ function drawWorld(){
   ctx.lineTo(570,300);
   ctx.stroke();
 
-  for(let i=0;i<11;i++){
-    const a=i*Math.PI*2/11;
-    const x=c.x+Math.cos(a)*145;
-    const y=c.y+Math.sin(a)*70;
-    drawTree(x,y,.9);
-  }
+  // Calle que atraviesa el centro.
+  drawInnerRoad();
 
+  // Árboles de la isla, ubicados fuera de la calle.
+  const islandTrees=[
+    [330,245],[370,220],[530,220],[570,245],
+    [330,365],[370,385],[530,385],[570,365],
+    [450,205],[450,395]
+  ];
+
+  islandTrees.forEach(p=>drawTree(p[0],p[1],.8));
+
+  // Monedas.
   for(const a of coinAngles){
     const p=pointOnTrack(a);
+
     fillEllipse(p.x+3,p.y+7,9,4,"#0005");
     fillEllipse(p.x,p.y,9,9,"#ffca28");
     ellipse(p.x,p.y,9,9,"#fff1a2",3);
@@ -316,22 +377,26 @@ function drawCar(x,y,rotation,color,isPlayer=false){
   ctx.translate(x,y);
   ctx.rotate(rotation);
 
+  // Sombra.
   ctx.fillStyle="#0007";
   ctx.beginPath();
   ctx.ellipse(3,12,27,13,0,0,Math.PI*2);
   ctx.fill();
 
+  // Ruedas.
   ctx.fillStyle="#171a1c";
   ctx.fillRect(-18,-15,11,9);
   ctx.fillRect(9,-15,11,9);
   ctx.fillRect(-18,9,11,9);
   ctx.fillRect(9,9,11,9);
 
+  // Base.
   ctx.fillStyle="#25292d";
   ctx.beginPath();
   ctx.roundRect(-25,-12,50,27,7);
   ctx.fill();
 
+  // Carrocería.
   ctx.fillStyle=color;
   ctx.beginPath();
   ctx.moveTo(-23,-10);
@@ -343,6 +408,7 @@ function drawCar(x,y,rotation,color,isPlayer=false){
   ctx.closePath();
   ctx.fill();
 
+  // Techo y cristales.
   ctx.fillStyle="#b9dce5";
   ctx.beginPath();
   ctx.moveTo(-10,-13);
@@ -357,6 +423,7 @@ function drawCar(x,y,rotation,color,isPlayer=false){
   ctx.fillStyle="#45616d";
   ctx.fillRect(-7,-12,18,6);
 
+  // Luces.
   ctx.fillStyle="#fff3b2";
   ctx.fillRect(20,-8,5,5);
   ctx.fillRect(20,4,5,5);
@@ -375,17 +442,27 @@ function drawCar(x,y,rotation,color,isPlayer=false){
 
 function drawTraffic(){
   for(const car of traffic){
-    drawCar(car.x,car.y,car.direction===1?0:Math.PI,car.color);
+    drawCar(
+      car.x,car.y,
+      car.direction===1?0:Math.PI,
+      car.color
+    );
   }
 }
 
 function drawPlayer(){
   const p=pointOnTrack(angle);
   const r=radii();
+
   const dx=-Math.sin(angle)*r.rx;
   const dy=Math.cos(angle)*r.ry;
 
-  drawCar(p.x,p.y,Math.atan2(dy,dx),"#e8a52a",true);
+  drawCar(
+    p.x,p.y,
+    Math.atan2(dy,dx),
+    "#e8a52a",
+    true
+  );
 }
 
 function spawnTraffic(){
@@ -407,9 +484,26 @@ function update(dt){
   const target=brake ? .25 : (accelerate ? 1.55 : .85);
 
   speed+=(target-speed)*Math.min(1,dt*3);
+
+  // AVANCE DEL VEHÍCULO.
   angle+=speed*dt;
 
-  if(angle>Math.PI*2)angle-=Math.PI*2;
+  // CADA 360 GRADOS COMPLETOS SUMA UNA VUELTA.
+  const completedLaps=Math.floor(
+    (angle+Math.PI/2)/(Math.PI*2)
+  );
+
+  if(completedLaps>laps){
+    laps=completedLaps;
+    lapsText.textContent=laps;
+
+    // Guarda el récord de vueltas.
+    if(laps>recordLaps){
+      recordLaps=laps;
+      localStorage.setItem("loopRecordLaps",recordLaps);
+      recordText.textContent=recordLaps;
+    }
+  }
 
   score+=Math.floor(speed*dt*10);
   spawnTimer+=dt;
@@ -423,10 +517,13 @@ function update(dt){
     car.x+=car.direction*car.speed*dt;
   }
 
-  traffic=traffic.filter(car=>car.x>-120&&car.x<W+120);
+  traffic=traffic.filter(
+    car=>car.x>-120&&car.x<W+120
+  );
 
   const player=pointOnTrack(angle);
 
+  // Colisiones.
   for(const car of traffic){
     if(Math.hypot(player.x-car.x,player.y-car.y)<37){
       gameOver();
@@ -434,6 +531,7 @@ function update(dt){
     }
   }
 
+  // Monedas.
   for(let i=coinAngles.length-1;i>=0;i--){
     const p=pointOnTrack(coinAngles[i]);
 
@@ -459,6 +557,7 @@ function render(){
 
 function loop(time){
   const dt=Math.min((time-lastTime)/1000||0,.04);
+
   lastTime=time;
   update(dt);
   render();
@@ -471,11 +570,17 @@ function loop(time){
 function startGame(){
   score=0;
   coins=0;
+  laps=0;
   speed=.85;
   angle=-Math.PI/2;
   traffic=[];
 
-  coinAngles=[0,Math.PI/2,Math.PI,Math.PI*1.5];
+  coinAngles=[
+    0,
+    Math.PI/2,
+    Math.PI,
+    Math.PI*1.5
+  ];
 
   spawnTimer=0;
   dead=false;
@@ -485,6 +590,8 @@ function startGame(){
 
   scoreText.textContent="0";
   coinsText.textContent="0";
+  lapsText.textContent="0";
+  recordText.textContent=recordLaps;
 
   overlay.classList.add("hidden");
 
@@ -500,19 +607,13 @@ function gameOver(){
   brake=false;
   accelerate=false;
 
-  if(score>record){
-    record=score;
-    localStorage.setItem("loopRecord",record);
-  }
-
-  recordText.textContent=record;
-
   document.querySelector("#box h1").textContent="¡CHOQUE!";
 
   document.querySelector("#box p").innerHTML=
     "Puntuación: <b>"+score+"</b><br>"+
     "Monedas: <b>"+coins+"</b><br>"+
-    "Récord: <b>"+record+"</b>";
+    "Vueltas: <b>"+laps+"</b><br>"+
+    "Récord de vueltas: <b>"+recordLaps+"</b>";
 
   startButton.textContent="VOLVER A JUGAR";
   overlay.classList.remove("hidden");

@@ -1,2 +1,2 @@
 # Loop-drive-3d
-Diviértete agregando dificultad a tus niveles 
+ Juego arcade de conducción infinita con circuito isométrico 3D.

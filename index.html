@@ -3,23 +3,25 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>LOOP DRIVE 3D</title>
 
 <style>
 * {
   box-sizing: border-box;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
 }
 
-body {
+html, body {
   margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   background: #101820;
   color: white;
   font-family: Arial, sans-serif;
-  overflow: hidden;
   touch-action: none;
 }
 
@@ -28,6 +30,7 @@ body {
   width: 100vw;
   height: 100vh;
   background: #79a95c;
+  touch-action: none;
 }
 
 #hud {
@@ -56,9 +59,10 @@ body {
   display: flex;
   justify-content: space-around;
   align-items: center;
+  touch-action: none;
 }
 
-button {
+#controls button {
   border: 2px solid #ffffff66;
   border-radius: 18px;
   padding: 17px 25px;
@@ -66,13 +70,15 @@ button {
   font-weight: bold;
   color: white;
   background: #172c3ee8;
-  touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
+  touch-action: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
 }
 
-button:active {
+#controls button:active {
   background: #e9a52a;
   color: #17202a;
 }
@@ -109,6 +115,12 @@ button:active {
 #start {
   background: #e9a52a;
   color: #17202a;
+  border: 0;
+  border-radius: 18px;
+  padding: 17px 25px;
+  font-size: 17px;
+  font-weight: bold;
+  touch-action: manipulation;
 }
 
 .hidden {
@@ -128,8 +140,8 @@ button:active {
 </div>
 
 <div id="controls">
-  <button id="brake">FRENAR</button>
-  <button id="accelerate">ACELERAR</button>
+  <button id="brake" type="button">FRENAR</button>
+  <button id="accelerate" type="button">ACELERAR</button>
 </div>
 
 <div id="overlay">
@@ -140,7 +152,7 @@ button:active {
       que cruzan y recoge monedas.
       ¡No provoques accidentes!
     </p>
-    <button id="start">JUGAR</button>
+    <button id="start" type="button">JUGAR</button>
   </div>
 </div>
 
@@ -235,7 +247,6 @@ function drawWorld() {
     ctx.fill();
   }
 
-  // Camino transversal
   ctx.fillStyle = "#555e65";
   ctx.fillRect(0, c.y - 39, W, 78);
 
@@ -248,20 +259,15 @@ function drawWorld() {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Circuito ovalado
   drawEllipse(c.x, c.y, r.rx, r.ry, "#303940", 100);
   drawEllipse(c.x, c.y, r.rx, r.ry, "#70777b", 90);
-
-  // Bordes
   drawEllipse(c.x, c.y, r.rx, r.ry, "#e7e4d4", 5);
 
-  // Línea central
   ctx.save();
   ctx.setLineDash([17, 16]);
   drawEllipse(c.x, c.y, r.rx, r.ry, "#f1d88b", 3);
   ctx.restore();
 
-  // Isla central
   ctx.fillStyle = "#568746";
   ctx.beginPath();
   ctx.ellipse(
@@ -271,7 +277,6 @@ function drawWorld() {
   );
   ctx.fill();
 
-  // Árboles
   for (let i = 0; i < 9; i++) {
     const a = i * Math.PI * 2 / 9;
     const x = c.x + Math.cos(a) * (r.rx - 105);
@@ -286,7 +291,6 @@ function drawWorld() {
     ctx.fill();
   }
 
-  // Monedas
   for (const a of coinAngles) {
     const p = pointOnTrack(a);
 
@@ -305,30 +309,25 @@ function drawCar(x, y, rotation, color, isPlayer = false) {
   ctx.translate(x, y);
   ctx.rotate(rotation);
 
-  // Sombra
   ctx.fillStyle = "#0006";
   ctx.fillRect(-21, -10, 46, 25);
 
-  // Ruedas
   ctx.fillStyle = "#15191c";
   ctx.fillRect(-17, -14, 10, 7);
   ctx.fillRect(9, -14, 10, 7);
   ctx.fillRect(-17, 9, 10, 7);
   ctx.fillRect(9, 9, 10, 7);
 
-  // Carrocería
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.roundRect(-23, -11, 46, 23, 6);
   ctx.fill();
 
-  // Ventanas
   ctx.fillStyle = "#b9e5ef";
   ctx.beginPath();
   ctx.roundRect(-9, -8, 19, 16, 4);
   ctx.fill();
 
-  // Luces delanteras
   ctx.fillStyle = "#fff3b2";
   ctx.fillRect(17, -8, 5, 5);
   ctx.fillRect(17, 4, 5, 5);
@@ -410,7 +409,6 @@ function update(dt) {
 
   const player = pointOnTrack(angle);
 
-  // Choques
   for (const car of traffic) {
     const dx = player.x - car.x;
     const dy = player.y - car.y;
@@ -421,7 +419,6 @@ function update(dt) {
     }
   }
 
-  // Monedas
   for (let i = coinAngles.length - 1; i >= 0; i--) {
     const p = pointOnTrack(coinAngles[i]);
 
@@ -509,19 +506,47 @@ startButton.addEventListener("click", () => {
   startGame();
 });
 
-// CONTROLES TÁCTILES CORREGIDOS
+// BLOQUEO DE SELECCIÓN Y MENÚS TÁCTILES
+const controlArea = document.getElementById("controls");
+
+controlArea.addEventListener("selectstart", e => e.preventDefault());
+controlArea.addEventListener("contextmenu", e => e.preventDefault());
+controlArea.addEventListener("dragstart", e => e.preventDefault());
+
 function setupHoldButton(id, action) {
   const btn = document.getElementById(id);
 
+  btn.addEventListener("selectstart", e => e.preventDefault());
   btn.addEventListener("contextmenu", e => e.preventDefault());
+  btn.addEventListener("dragstart", e => e.preventDefault());
 
+  // Evita que Android interprete la pulsación como selección de texto.
+  btn.addEventListener("touchstart", e => {
+    e.preventDefault();
+    action(true);
+  }, { passive: false });
+
+  btn.addEventListener("touchend", e => {
+    e.preventDefault();
+    action(false);
+  }, { passive: false });
+
+  btn.addEventListener("touchcancel", () => {
+    action(false);
+  });
+
+  // Compatibilidad con mouse y otros dispositivos.
   btn.addEventListener("pointerdown", e => {
     e.preventDefault();
+
+    if (e.pointerType === "touch") return;
+
     btn.setPointerCapture(e.pointerId);
     action(true);
   });
 
   btn.addEventListener("pointerup", e => {
+    if (e.pointerType === "touch") return;
     e.preventDefault();
     action(false);
   });

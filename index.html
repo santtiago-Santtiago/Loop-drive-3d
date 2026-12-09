@@ -105,9 +105,11 @@ const overlay=document.getElementById("overlay");
 const startButton=document.getElementById("start");
 
 const W=900,H=600;
+const LAP_LENGTH=Math.PI*2;
 
 let running=false,dead=false;
 let score=0,coins=0,laps=0;
+let lapProgress=0;
 
 let recordLaps=Number(localStorage.getItem("loopRecordLaps")||0);
 
@@ -241,41 +243,43 @@ function drawTree(x,y,size=1){
   fillEllipse(x+7*size,y-9*size,9*size,10*size,"#44894a");
 }
 
-// CALLE INTERIOR QUE CRUZA LA ISLA CENTRAL.
+// CALLE TRANSVERSAL COMPLETA.
+// Se dibuja DESPUÉS del circuito para que no quede tapada.
 function drawInnerRoad(){
   const c=center();
 
-  // Sombra inferior de la calle.
+  // Bordes y sombra de la calle.
   ctx.fillStyle="#29332d";
-  ctx.fillRect(292,c.y-25,316,58);
+  ctx.fillRect(0,c.y-44,W,88);
 
   // Asfalto.
   ctx.fillStyle="#333b40";
-  ctx.fillRect(292,c.y-30,316,55);
+  ctx.fillRect(0,c.y-39,W,78);
 
-  // Superficie central.
+  // Superficie.
   ctx.fillStyle="#596269";
-  ctx.fillRect(292,c.y-25,316,45);
+  ctx.fillRect(0,c.y-35,W,70);
 
   // Líneas laterales.
   ctx.strokeStyle="#e8d99c";
   ctx.lineWidth=2;
   ctx.setLineDash([]);
   ctx.beginPath();
-  ctx.moveTo(292,c.y-24);
-  ctx.lineTo(608,c.y-24);
-  ctx.moveTo(292,c.y+19);
-  ctx.lineTo(608,c.y+19);
+  ctx.moveTo(0,c.y-34);
+  ctx.lineTo(W,c.y-34);
+  ctx.moveTo(0,c.y+34);
+  ctx.lineTo(W,c.y+34);
   ctx.stroke();
 
   // Línea central discontinua.
   ctx.strokeStyle="#f3e4ad";
   ctx.lineWidth=3;
-  ctx.setLineDash([17,14]);
+  ctx.setLineDash([20,18]);
   ctx.beginPath();
-  ctx.moveTo(292,c.y-2);
-  ctx.lineTo(608,c.y-2);
+  ctx.moveTo(0,c.y);
+  ctx.lineTo(W,c.y);
   ctx.stroke();
+
   ctx.setLineDash([]);
 }
 
@@ -303,7 +307,7 @@ function drawWorld(){
    [40,300],[860,300],[130,190],[770,420]]
    .forEach(p=>drawTree(p[0],p[1],.85));
 
-  // Calle exterior.
+  // Calle exterior, debajo del circuito.
   ctx.fillStyle="#333b40";
   ctx.fillRect(0,c.y-44,W,88);
 
@@ -319,7 +323,7 @@ function drawWorld(){
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Circuito elevado.
+  // Circuito.
   ellipse(c.x+3,c.y+15,r.rx,r.ry,"#26342b",125);
   ellipse(c.x,c.y+9,r.rx,r.ry,"#252e33",119);
   ellipse(c.x,c.y,r.rx,r.ry,"#4d555a",108);
@@ -347,7 +351,8 @@ function drawWorld(){
   ctx.lineTo(570,300);
   ctx.stroke();
 
-  // Calle que atraviesa el centro.
+  // LA CALLE SE DIBUJA ENCIMA DEL CIRCUITO Y DE LA ISLA.
+  // Así queda visible también el tramo que antes desaparecía.
   drawInnerRoad();
 
   // Árboles de la isla, ubicados fuera de la calle.
@@ -486,21 +491,22 @@ function update(dt){
   speed+=(target-speed)*Math.min(1,dt*3);
 
   // AVANCE DEL VEHÍCULO.
-  angle+=speed*dt;
+  const movement=speed*dt;
+  angle+=movement;
 
-  // CADA 360 GRADOS COMPLETOS SUMA UNA VUELTA.
-  const completedLaps=Math.floor(
-    (angle+Math.PI/2)/(Math.PI*2)
-  );
+  // CONTADOR DE VUELTAS POR DISTANCIA ANGULAR ACUMULADA.
+  lapProgress+=movement;
 
-  if(completedLaps>laps){
-    laps=completedLaps;
+  while(lapProgress>=LAP_LENGTH){
+    lapProgress-=LAP_LENGTH;
+    laps++;
+
     lapsText.textContent=laps;
 
-    // Guarda el récord de vueltas.
+    // ACTUALIZAR Y GUARDAR EL RÉCORD.
     if(laps>recordLaps){
       recordLaps=laps;
-      localStorage.setItem("loopRecordLaps",recordLaps);
+      localStorage.setItem("loopRecordLaps",String(recordLaps));
       recordText.textContent=recordLaps;
     }
   }
@@ -571,6 +577,8 @@ function startGame(){
   score=0;
   coins=0;
   laps=0;
+  lapProgress=0;
+
   speed=.85;
   angle=-Math.PI/2;
   traffic=[];
